@@ -1,24 +1,26 @@
-# otter-bot-voice
+# Otter Bot Voice
 
-![otter-bot-voice](docs/og-image.png)
+![Otter Bot Voice: Realtime voice on ESP32-S3](docs/social-preview.png)
 
-ESP32-S3 talking otter robot, step 1: a breadboard bench test that checks an I2S amp, speaker
-and mic, then holds a push-to-talk voice conversation with an AI that answers as Devin
-(ElevenLabs Conversational AI over Wi-Fi).
+Talk to OpenAI Realtime models through an ESP32-S3 with an I2S microphone and speaker.
 
-**Tags:** `esp32-s3` `arduino` `i2s` `max98357a` `inmp441` `elevenlabs` `conversational-ai` `voice-assistant` `robotics` `push-to-talk`
+**Status:** The hardware has arrived. The OpenAI Realtime firmware and token server are planned
+but not implemented. The existing ElevenLabs prototype remains available as a bench-test reference.
 
 ## Architecture
 
-![Architecture](docs/architecture.svg)
+The token server uses the OpenAI API key to mint short-lived client credentials. The board uses a
+client credential to open its own Realtime connection. The token server never handles audio and the
+board never holds the OpenAI API key.
 
-Source: [docs/architecture.excalidraw](docs/architecture.excalidraw) (open it at excalidraw.com).
-
-The ESP32 records 16 kHz mono PCM from the INMP441 while BOOT is held and streams it as
-`user_audio_chunk` messages over a TLS WebSocket to the ElevenLabs agent. When BOOT is released it
-streams silence, which lets the agent detect the end of your turn. The agent's spoken reply comes back
-as base64 PCM, gets buffered in PSRAM and plays through the MAX98357A. A live Devin session is not in
-the loop: a session takes tens of seconds to reply, so the agent plays Devin instead.
+```mermaid
+flowchart LR
+    Mic["INMP441 microphone"] -->|I2S| Board["ESP32-S3"]
+    Board -->|I2S| Speaker["MAX98357A amp and speaker"]
+    Board <-->|HTTPS token request and response| Token["Token server"]
+    Token <-->|HTTPS client secret creation| OpenAI["OpenAI Realtime"]
+    Board <-->|Realtime audio and events over TLS| OpenAI
+```
 
 ## Parts
 
@@ -49,31 +51,27 @@ Leave the amp's GAIN and SD pins unconnected (9 dB gain, amp on). Never wire the
 
 ![Wiring](docs/wiring.png)
 
-## Run it
+## Getting started
 
-Step-by-step bench test, including soldering, flashing and troubleshooting:
-**[docs/bench-test.md](docs/bench-test.md)**.
+- **Today:** Follow the [breadboard bench guide](docs/bench-test.md) for soldering, wiring, and the
+  speaker tone, mic level, and loopback checks. Its conversation instructions still use ElevenLabs.
+- **When the Realtime firmware is ready:** Configure 2.4 GHz Wi-Fi and the token server URL, then
+  flash the new firmware. Build, flash, and provisioning commands will be added here.
+- **When the token server is ready:** Follow its deployment instructions to store the OpenAI key
+  server-side and authorize the board. No server command or device credential is available yet.
 
-Short version: copy `firmware/otter_voice/secrets.example.h` to `secrets.h`, fill in your
-2.4 GHz Wi-Fi and the agent ID, flash with Arduino IDE (board "ESP32S3 Dev Module", PSRAM "OPI PSRAM",
-flash 16 MB), open the Serial Monitor at 115200, then press `t`, `m`, `l` and `c` in turn.
-
-## Accounts and keys
-
-| What | Where it goes | Notes |
-| --- | --- | --- |
-| ElevenLabs account (Creator plan or higher) | ElevenLabs dashboard | Conversational AI minutes come from the plan |
-| ElevenLabs agent ID | `secrets.h` | Not the API key: the board never holds your API key |
-| 2.4 GHz Wi-Fi name and password | `secrets.h` | Gitignored, stays on your laptop |
-
-`agent/` has the agent config and how to recreate it. `tools/agent_smoke_test.py` talks to the agent
-exactly like the firmware does, from a laptop, without any hardware.
+The [project plan](docs/PLAN.md) defines the proposed interfaces and milestones.
+Follow [GitHub Issues](https://github.com/focusOtter/otter-bot-voice/issues) for individual tasks.
+See the [OpenAI Realtime guide](https://developers.openai.com/api/docs/guides/realtime) for API details.
 
 ## Repo layout
 
 ```
-firmware/otter_voice/   Arduino sketch (compiled on ESP32 Arduino core 4.0.0, ArduinoJson 7)
-agent/                  ElevenLabs agent config
-docs/                   bench test guide, wiring and architecture diagrams
-tools/                  agent smoke test and diagram generators
+firmware/otter_voice/   Existing Arduino and ElevenLabs prototype
+agent/                  Existing ElevenLabs agent configuration
+docs/                   Realtime plan, social preview, and original bench-test assets
+tools/                  Existing agent smoke test and diagram generators
 ```
+
+The [original architecture diagram](docs/architecture.svg) and
+[editable source](docs/architecture.excalidraw) describe the ElevenLabs prototype only.
