@@ -1,4 +1,5 @@
 firmware/otter_voice/secrets.h
+firmware/otter_realtime/secrets.h
 build/
 *.wav
 *.pcm
