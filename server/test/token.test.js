@@ -72,3 +72,10 @@ test('routes: health check, 404 and 405', async (t) => {
   assert.equal(get.status, 405);
   assert.equal(get.headers.get('allow'), 'POST');
 });
+
+test('accepts the Bearer scheme case-insensitively with extra spaces', async (t) => {
+  const app = await startApp(testConfig(), { fetchImpl: okUpstream() });
+  t.after(app.close);
+  assert.equal((await app.mint({ Authorization: `bearer ${DEVICE_TOKEN}` })).status, 200);
+  assert.equal((await app.mint({ Authorization: `BEARER   ${DEVICE_TOKEN}` })).status, 200);
+});
