@@ -1,5 +1,5 @@
-// Otter Bot Voice: talk to an OpenAI Realtime model from an ESP32-S3 + I2S mic (ICS-43434 or
-// INMP441) + MAX98357A amp.
+// Otter Bot Voice: talk to an OpenAI Realtime model from an ESP32-S3 + INMP441 I2S mic +
+// MAX98357A amp.
 // One button (tactile switch on GPIO4, or BOOT): press to start a call, press again to hang up.
 // No wake word.
 // Server VAD on OpenAI's side decides when you've finished talking.
@@ -57,6 +57,9 @@ volatile float micRmsDb = -120;
 volatile uint32_t lastSpeakerAudioMs = 0;
 volatile size_t droppedReplyBytes = 0;
 volatile bool otterThinking = false;  // server heard you stop; the reply hasn't started yet
+volatile bool dialing = false;        // dial task owns Wi-Fi join, token fetch and the socket
+volatile bool cancelDial = false;     // button pressed while dialing
+const char *volatile dialError = nullptr;
 uint32_t callStartMs = 0;
 
 int16_t *loopback = nullptr;
@@ -260,11 +263,12 @@ bool ensureWifi() {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // power save adds latency to every audio packet
   WiFi.begin(WIFI_SSID, WIFI_PASS);
-  for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) {
+  for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED && !cancelDial; i++) {
     delay(500);
     Serial.print('.');
   }
   if (WiFi.status() != WL_CONNECTED) {
+    if (cancelDial) return false;
     Serial.println("\nWi-Fi failed. Is it 2.4 GHz, and is the antenna snapped on?");
     return false;
   }
@@ -297,17 +301,17 @@ void failCall(const char *why) {
   showCallLight(otter::CallLight::Off);
 }
 
-void startCall() {
-  mode = CALL;
-  callState = CallState::Connecting;
-  otterThinking = false;
-  showCallLight(otter::CallLight::Wait);
-  if (!ensureWifi()) return failCall("No Wi-Fi, no call.");
+// Runs off the main loop so the button stays live: a press while dialing cancels the call
+// after the current step (Wi-Fi join stops at once; a token fetch or TLS handshake finishes first).
+const char *dialRealtime() {
+  if (!ensureWifi()) return "No Wi-Fi, no call.";
+  if (cancelDial) return nullptr;
 
   Serial.println("Getting a call token...");
   RealtimeToken token;  // fetched fresh for every call; it expires within minutes
   if (!fetchRealtimeToken(TOKEN_SERVER_URL, DEVICE_TOKEN, ROOT_CA, token))
-    return failCall("Couldn't get a token from the token server.");
+    return "Couldn't get a token from the token server.";
+  if (cancelDial) return nullptr;
 
   Serial.printf("Calling %s...\n", token.model.c_str());
   String path = "/v1/realtime?model=" + token.model;
@@ -315,8 +319,29 @@ void startCall() {
   bool ok = ws.connect(OPENAI_HOST, path.c_str(), ROOT_CA, auth.c_str(), onRealtimeEvent);
   auth.clear();
   token.clientSecret.clear();
-  if (!ok) return failCall("OpenAI refused the call (see the reply above).");
-  // callState turns Live on session.created.
+  return ok ? nullptr : "OpenAI refused the call (see the reply above).";
+}
+
+void dialTask(void *) {
+  dialError = dialRealtime();
+  dialing = false;
+  vTaskDelete(nullptr);
+}
+
+void startCall() {
+  mode = CALL;
+  callState = CallState::Connecting;
+  otterThinking = false;
+  cancelDial = false;
+  dialError = nullptr;
+  showCallLight(otter::CallLight::Wait);
+  dialing = true;
+  // TLS handshakes need a deep stack.
+  if (xTaskCreatePinnedToCore(dialTask, "dial", 16384, nullptr, 1, nullptr, 1) != pdPASS) {
+    dialing = false;
+    failCall("Out of memory for the call.");
+  }
+  // callLoop picks up the result; callState turns Live on session.created.
 }
 
 void hangUp(const char *why) {
@@ -345,6 +370,16 @@ void sendMicAudio() {
 }
 
 void callLoop() {
+  if (dialing) return;  // the dial task owns the socket until it finishes
+  if (cancelDial) {
+    cancelDial = false;
+    return hangUp("Call cancelled.");
+  }
+  if (dialError) {
+    const char *why = dialError;
+    dialError = nullptr;
+    return failCall(why);
+  }
   ws.poll();
   if (!ws.connected()) return hangUp("Call dropped.");
   if (callState == CallState::Live) {
@@ -357,8 +392,14 @@ void callLoop() {
 }
 
 void onPress() {
-  if (onButtonPress(callState) == CallAction::Start) startCall();
-  else hangUp("Call ended.");
+  switch (onButtonPress(callState, dialing)) {
+    case CallAction::Start: startCall(); break;
+    case CallAction::Cancel:
+      if (!cancelDial) Serial.println("Cancelling the call...");
+      cancelDial = true;
+      break;
+    default: hangUp("Call ended."); break;
+  }
 }
 
 // ---------- menu ----------

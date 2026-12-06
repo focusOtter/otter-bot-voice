@@ -26,6 +26,8 @@ int main() {
     CHECK(onButtonPress(CallState::Idle) == CallAction::Start);
     CHECK(onButtonPress(CallState::Connecting) == CallAction::Hangup);
     CHECK(onButtonPress(CallState::Live) == CallAction::Hangup);
+    CHECK(onButtonPress(CallState::Connecting, true) == CallAction::Cancel);
+    CHECK(onButtonPress(CallState::Idle, true) == CallAction::Cancel);
   }
   {  // mic stays shut while the speaker plays and for the tail after
     CHECK(!micOpen(512, 10000, 0));

@@ -29,10 +29,12 @@ class ButtonDebouncer {
 };
 
 enum class CallState { Idle, Connecting, Live };
-enum class CallAction { None, Start, Hangup };
+enum class CallAction { None, Start, Hangup, Cancel };
 
-// One button: a press while idle places the call, any press after that ends it.
-inline CallAction onButtonPress(CallState s) {
+// One button: a press while idle places the call, any press after that ends it. While the board
+// is still dialing (Wi-Fi, token, handshake) the press cancels the call once that step returns.
+inline CallAction onButtonPress(CallState s, bool dialing = false) {
+  if (dialing) return CallAction::Cancel;
   return s == CallState::Idle ? CallAction::Start : CallAction::Hangup;
 }
 
