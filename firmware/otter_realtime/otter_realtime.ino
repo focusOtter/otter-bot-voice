@@ -200,7 +200,8 @@ void queueReplyAudio(char *msg, size_t len) {
   if (mbedtls_base64_decode(dst, len, &outLen, (const unsigned char *)b64, end - b64) != 0) return;
   outLen &= ~(size_t)1;
   otterThinking = false;
-  size_t sent = xStreamBufferSend(playBuf, dst, outLen, 0);  // bounded: never stall the socket
+  size_t room = xStreamBufferSpacesAvailable(playBuf) & ~(size_t)1;  // whole samples only
+  size_t sent = xStreamBufferSend(playBuf, dst, min(outLen, room), 0);  // bounded: never stall the socket
   if (sent < outLen) droppedReplyBytes += outLen - sent;
 }
 
