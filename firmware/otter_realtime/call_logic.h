@@ -43,6 +43,17 @@ inline bool micOpen(size_t playbackQueuedBytes, uint32_t nowMs, uint32_t lastSpe
   return playbackQueuedBytes == 0 && nowMs - lastSpeakerAudioMs >= tailMs;
 }
 
+// Status LED during a call: amber while connecting or while the otter works out its reply, blue
+// while it talks (mic muted), green when it's your turn.
+enum class CallLight { Off, Wait, Listening, OtterTalking };
+
+inline CallLight callLight(CallState s, bool micIsOpen, bool otterThinking) {
+  if (s == CallState::Idle) return CallLight::Off;
+  if (s == CallState::Connecting) return CallLight::Wait;
+  if (!micIsOpen) return CallLight::OtterTalking;
+  return otterThinking ? CallLight::Wait : CallLight::Listening;
+}
+
 inline bool callExpired(uint32_t nowMs, uint32_t callStartMs, uint32_t maxMinutes) {
   return maxMinutes > 0 && nowMs - callStartMs >= maxMinutes * 60000UL;
 }

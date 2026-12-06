@@ -1,5 +1,7 @@
-// Otter Bot Voice: talk to an OpenAI Realtime model from an ESP32-S3 + INMP441 mic + MAX98357A amp.
-// One button (BOOT, GPIO0): press to start a call, press again to hang up. No wake word.
+// Otter Bot Voice: talk to an OpenAI Realtime model from an ESP32-S3 + I2S mic (ICS-43434 or
+// INMP441) + MAX98357A amp.
+// One button (tactile switch on GPIO4, or BOOT): press to start a call, press again to hang up.
+// No wake word.
 // Server VAD on OpenAI's side decides when you've finished talking.
 // Serial menu (115200 baud): c = call/hang up, t = tone, m = mic level, l = loopback.
 #include <WiFi.h>
@@ -23,7 +25,8 @@ using otter::CallState;
 // Pin map: everything sits on the left header (J1), away from strapping, USB and PSRAM pins.
 constexpr int AMP_BCLK = 5, AMP_LRC = 6, AMP_DIN = 7;
 constexpr int MIC_SCK = 15, MIC_WS = 16, MIC_SD = 17;
-constexpr int CALL_BUTTON = 0;  // BOOT; an external button from GPIO0 to GND works the same
+constexpr int CALL_BUTTON = 4;  // tactile switch from GPIO4 to GND; not a strapping pin
+constexpr int BOOT_BUTTON = 0;  // the onboard BOOT button does the same job on the breadboard
 constexpr int STATUS_LED = 48;  // onboard RGB LED: 48 on v1.0 boards, 38 on v1.1
 
 constexpr uint32_t SAMPLE_RATE = 24000;            // Realtime API: PCM16 mono 24 kHz both ways
@@ -53,6 +56,7 @@ volatile int32_t micPeak = 0;
 volatile float micRmsDb = -120;
 volatile uint32_t lastSpeakerAudioMs = 0;
 volatile size_t droppedReplyBytes = 0;
+volatile bool otterThinking = false;  // server heard you stop; the reply hasn't started yet
 uint32_t callStartMs = 0;
 
 int16_t *loopback = nullptr;
@@ -90,7 +94,7 @@ void micTask(void *) {
     size_t frames = got / 8;
     if (frames == 0) continue;
 
-    if (micChannel < 0) {  // the INMP441 answers on one slot only; find which
+    if (micChannel < 0) {  // the mic answers on one slot only (set by its L/R pin); find which
       int64_t e[2] = {0, 0};
       for (size_t i = 0; i < frames; i++)
         for (int c = 0; c < 2; c++) e[c] += llabs((int64_t)(raw[2 * i + c] >> 8));
@@ -195,7 +199,7 @@ void queueReplyAudio(char *msg, size_t len) {
   auto *dst = (unsigned char *)msg;  // decode in place: output is always shorter than input
   if (mbedtls_base64_decode(dst, len, &outLen, (const unsigned char *)b64, end - b64) != 0) return;
   outLen &= ~(size_t)1;
-  setLed(0, 0, 40);
+  otterThinking = false;
   size_t sent = xStreamBufferSend(playBuf, dst, outLen, 0);  // bounded: never stall the socket
   if (sent < outLen) droppedReplyBytes += outLen - sent;
 }
@@ -220,7 +224,6 @@ void onRealtimeEvent(char *msg, size_t len) {
     callState = CallState::Live;
     callStartMs = millis();
     xStreamBufferReset(micBuf);
-    setLed(0, 40, 0);
     Serial.printf("Connected to %s. Talk any time; press the button to hang up.\n",
                   doc["session"]["model"] | "OpenAI Realtime");
     if (GREET_ON_CONNECT) {
@@ -229,9 +232,9 @@ void onRealtimeEvent(char *msg, size_t len) {
     }
   } else if (!strcmp(type, "input_audio_buffer.speech_started")) {
     flushPlayback = true;  // barge-in, should the room ever be loud enough to get past the mic gate
-    setLed(0, 40, 0);
+    otterThinking = false;
   } else if (!strcmp(type, "input_audio_buffer.speech_stopped")) {
-    setLed(30, 30, 0);
+    otterThinking = true;
   } else if (!strcmp(type, "conversation.item.input_audio_transcription.completed")) {
     Serial.printf("you:   %s\n", doc["transcript"] | "");
   } else if (!strcmp(type, "response.output_audio_transcript.done")) {
@@ -244,7 +247,7 @@ void onRealtimeEvent(char *msg, size_t len) {
       Serial.printf("Reply audio overflowed the buffer; dropped %u bytes\n", (unsigned)droppedReplyBytes);
       droppedReplyBytes = 0;
     }
-    setLed(0, 40, 0);
+    otterThinking = false;
   } else if (!strcmp(type, "error")) {
     Serial.printf("OpenAI error: %s (%s)\n", doc["error"]["message"] | "?", doc["error"]["code"] | "-");
   }
@@ -270,6 +273,18 @@ bool ensureWifi() {
   return true;
 }
 
+void showCallLight(otter::CallLight light) {
+  static otter::CallLight shown = otter::CallLight::Off;
+  if (light == shown) return;  // the RGB LED write is slow; only touch it on a change
+  shown = light;
+  switch (light) {
+    case otter::CallLight::Off: setLed(0, 0, 0); break;
+    case otter::CallLight::Wait: setLed(40, 20, 0); break;
+    case otter::CallLight::Listening: setLed(0, 40, 0); break;
+    case otter::CallLight::OtterTalking: setLed(0, 0, 40); break;
+  }
+}
+
 void failCall(const char *why) {
   Serial.println(why);
   callState = CallState::Idle;
@@ -278,12 +293,14 @@ void failCall(const char *why) {
     setLed(40, 0, 0); delay(150);
     setLed(0, 0, 0); delay(150);
   }
+  showCallLight(otter::CallLight::Off);
 }
 
 void startCall() {
   mode = CALL;
   callState = CallState::Connecting;
-  setLed(40, 20, 0);
+  otterThinking = false;
+  showCallLight(otter::CallLight::Wait);
   if (!ensureWifi()) return failCall("No Wi-Fi, no call.");
 
   Serial.println("Getting a call token...");
@@ -307,7 +324,7 @@ void hangUp(const char *why) {
   mode = MENU;
   flushPlayback = true;
   xStreamBufferReset(micBuf);
-  setLed(0, 0, 0);
+  showCallLight(otter::CallLight::Off);
   Serial.printf("%s Press the button (or c) to call again.\n", why);
 }
 
@@ -330,6 +347,8 @@ void callLoop() {
   ws.poll();
   if (!ws.connected()) return hangUp("Call dropped.");
   if (callState == CallState::Live) {
+    bool open = otter::micOpen(xStreamBufferBytesAvailable(playBuf), millis(), lastSpeakerAudioMs);
+    showCallLight(otter::callLight(callState, open, otterThinking));
     sendMicAudio();
     if (otter::callExpired(millis(), callStartMs, CALL_MAX_MINUTES))
       hangUp("Hung up after the call time limit.");
@@ -345,7 +364,7 @@ void onPress() {
 
 void printMenu() {
   Serial.println("\n=== Otter Bot Voice ===");
-  Serial.println("  c  call / hang up (same as the BOOT button)");
+  Serial.println("  c  call / hang up (same as the call button or BOOT)");
   Serial.println("  t  tone test (speaker + amp)");
   Serial.println("  m  mic level meter (10 s)");
   Serial.println("  l  loopback: talk for 4 s, hear it back");
@@ -380,6 +399,7 @@ void setup() {
   Serial.begin(115200);
   delay(1500);
   pinMode(CALL_BUTTON, INPUT_PULLUP);
+  pinMode(BOOT_BUTTON, INPUT_PULLUP);
   setLed(0, 0, 0);
 
   if (!psramFound()) Serial.println("WARNING: no PSRAM. In Arduino IDE set Tools > PSRAM > OPI PSRAM.");
@@ -408,7 +428,8 @@ void setup() {
 
 void loop() {
   if (Serial.available()) handleKey(Serial.read());
-  if (button.pressed(digitalRead(CALL_BUTTON) == LOW, millis())) onPress();
+  bool down = digitalRead(CALL_BUTTON) == LOW || digitalRead(BOOT_BUTTON) == LOW;
+  if (button.pressed(down, millis())) onPress();
   if (mode == CALL) callLoop();
   delay(mode == CALL ? 1 : 10);
 }

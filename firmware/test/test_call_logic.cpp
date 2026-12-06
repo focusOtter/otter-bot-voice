@@ -33,6 +33,14 @@ int main() {
     CHECK(micOpen(0, 10000, 9700));
     CHECK(micOpen(0, 5, 4294967000u));  // millis() wrap
   }
+  {  // status light follows the call
+    CHECK(callLight(CallState::Idle, true, false) == CallLight::Off);
+    CHECK(callLight(CallState::Connecting, true, false) == CallLight::Wait);
+    CHECK(callLight(CallState::Live, true, false) == CallLight::Listening);
+    CHECK(callLight(CallState::Live, true, true) == CallLight::Wait);
+    CHECK(callLight(CallState::Live, false, false) == CallLight::OtterTalking);
+    CHECK(callLight(CallState::Live, false, true) == CallLight::OtterTalking);
+  }
   {
     CHECK(!callExpired(599999, 0, 10));
     CHECK(callExpired(600000, 0, 10));

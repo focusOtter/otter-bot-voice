@@ -1,4 +1,4 @@
-firmware/otter_voice/secrets.h
+firmware/*/secrets.h
 build/
 *.wav
 *.pcm
