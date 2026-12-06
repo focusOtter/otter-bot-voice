@@ -26,7 +26,7 @@ inline bool fetchRealtimeToken(const char *url, const char *deviceToken, const c
     Serial.printf("Couldn't reach the token server at %s (TLS or DNS failed)\n", u.host);
     return false;
   }
-  tls.printf("POST %s HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\n"
+  tls.printf("POST %s HTTP/1.0\r\nHost: %s\r\nAuthorization: Bearer %s\r\n"
              "Content-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
              u.path, u.host, deviceToken);
   uint32_t deadline = millis() + 10000;
@@ -34,12 +34,9 @@ inline bool fetchRealtimeToken(const char *url, const char *deviceToken, const c
 
   String status = tls.readStringUntil('\n');
   int code = status.length() > 12 ? status.substring(9, 12).toInt() : 0;
-  bool chunked = false;
-  while (true) {
+  while (true) {  // HTTP/1.0 request: the body is never chunked
     String line = tls.readStringUntil('\n');
     if (line.length() <= 1) break;
-    line.toLowerCase();
-    if (line.startsWith("transfer-encoding:") && line.indexOf("chunked") >= 0) chunked = true;
   }
   String body;
   deadline = millis() + 10000;
@@ -48,10 +45,6 @@ inline bool fetchRealtimeToken(const char *url, const char *deviceToken, const c
     else delay(2);
   }
   tls.stop();
-  if (chunked) {  // drop the chunk-size lines; the JSON body is small
-    int start = body.indexOf('{'), end = body.lastIndexOf('}');
-    body = (start >= 0 && end > start) ? body.substring(start, end + 1) : "";
-  }
 
   if (code != 200) {
     if (code == 401 || code == 403) Serial.println("Token server rejected DEVICE_TOKEN; check secrets.h.");
