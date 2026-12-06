@@ -22,7 +22,8 @@ function send(res, status, body, headers = {}) {
 function clientIp(req, trustProxy) {
   if (trustProxy) {
     const fwd = req.headers['x-forwarded-for'];
-    if (typeof fwd === 'string' && fwd) return fwd.split(',')[0].trim();
+    // The last entry is the one our proxy appended; earlier ones are caller-controlled.
+    if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',').at(-1).trim();
   }
   return req.socket.remoteAddress ?? 'unknown';
 }
