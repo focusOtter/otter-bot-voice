@@ -4,8 +4,9 @@
 
 Talk to OpenAI Realtime models through an ESP32-S3 with an I2S microphone and speaker.
 
-**Status:** The hardware has arrived. The OpenAI Realtime firmware and token server are planned
-but not implemented. The existing ElevenLabs prototype remains available as a bench-test reference.
+**Status:** The hardware has arrived. The OpenAI Realtime firmware (`firmware/otter_realtime/`)
+compiles but hasn't been bench-tested yet; the token server is built separately. The ElevenLabs
+prototype remains available as a bench-test reference.
 
 ## Architecture
 
@@ -45,7 +46,7 @@ flowchart LR
 | GPIO15 | | SCK |
 | GPIO16 | | WS |
 | GPIO17 | | SD |
-| BOOT button (GPIO0) | push-to-talk | |
+| BOOT button (GPIO0) | call / hang up | |
 
 Leave the amp's GAIN and SD pins unconnected (9 dB gain, amp on). Never wire the mic to 5V.
 
@@ -55,10 +56,24 @@ Leave the amp's GAIN and SD pins unconnected (9 dB gain, amp on). Never wire the
 
 - **Today:** Follow the [breadboard bench guide](docs/bench-test.md) for soldering, wiring, and the
   speaker tone, mic level, and loopback checks. Its conversation instructions still use ElevenLabs.
-- **When the Realtime firmware is ready:** Configure 2.4 GHz Wi-Fi and the token server URL, then
-  flash the new firmware. Build, flash, and provisioning commands will be added here.
-- **When the token server is ready:** Follow its deployment instructions to store the OpenAI key
-  server-side and authorize the board. No server command or device credential is available yet.
+- **Token server:** Deploy it with the OpenAI key and a device token stored server-side.
+- **Realtime firmware:** Same IDE setup and board options as the bench guide, then:
+  1. Copy `firmware/otter_realtime/secrets.example.h` to `secrets.h` and fill in the Wi-Fi name and
+     password, `TOKEN_SERVER_URL` (`https://.../v1/realtime/token`) and `DEVICE_TOKEN`.
+  2. Flash `firmware/otter_realtime/otter_realtime.ino`:
+     ```bash
+     arduino-cli compile --upload -p /dev/cu.usbserial-XXXX \
+       -b "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB" firmware/otter_realtime
+     ```
+  3. Run `t`, `m` and `l` in the Serial Monitor (115200 baud) to check the speaker and mic.
+  4. Press BOOT to call. The LED turns amber while connecting, then green, and the otter says hello.
+     Talk normally; the server hears when you stop. The LED is blue while the otter talks, and the
+     mic is muted then so it can't hear itself. Press BOOT again to hang up. Calls end on their own
+     after 10 minutes.
+
+  For a button on the perfboard, wire a momentary switch from GPIO0 to GND; it acts like BOOT.
+  Don't hold it while plugging in or resetting, or the board enters download mode.
+  Host tests for the call logic: `g++ -std=c++17 -I firmware/otter_realtime firmware/test/test_call_logic.cpp -o /tmp/t && /tmp/t`.
 
 The [project plan](docs/PLAN.md) defines the proposed interfaces and milestones.
 Follow [GitHub Issues](https://github.com/focusOtter/otter-bot-voice/issues) for individual tasks.
@@ -67,6 +82,8 @@ See the [OpenAI Realtime guide](https://developers.openai.com/api/docs/guides/re
 ## Repo layout
 
 ```
+firmware/otter_realtime/ OpenAI Realtime firmware: one-button calls via the token server
+firmware/test/          Host tests for the firmware's call logic
 firmware/otter_voice/   Existing Arduino and ElevenLabs prototype
 agent/                  Existing ElevenLabs agent configuration
 docs/                   Realtime plan, social preview, and original bench-test assets
