@@ -26,12 +26,22 @@ int main() {
     CHECK(onButtonPress(CallState::Idle) == CallAction::Start);
     CHECK(onButtonPress(CallState::Connecting) == CallAction::Hangup);
     CHECK(onButtonPress(CallState::Live) == CallAction::Hangup);
+    CHECK(onButtonPress(CallState::Connecting, true) == CallAction::Cancel);
+    CHECK(onButtonPress(CallState::Idle, true) == CallAction::Cancel);
   }
   {  // mic stays shut while the speaker plays and for the tail after
     CHECK(!micOpen(512, 10000, 0));
     CHECK(!micOpen(0, 10000, 9900));
     CHECK(micOpen(0, 10000, 9700));
     CHECK(micOpen(0, 5, 4294967000u));  // millis() wrap
+  }
+  {  // status light follows the call
+    CHECK(callLight(CallState::Idle, true, false) == CallLight::Off);
+    CHECK(callLight(CallState::Connecting, true, false) == CallLight::Wait);
+    CHECK(callLight(CallState::Live, true, false) == CallLight::Listening);
+    CHECK(callLight(CallState::Live, true, true) == CallLight::Wait);
+    CHECK(callLight(CallState::Live, false, false) == CallLight::OtterTalking);
+    CHECK(callLight(CallState::Live, false, true) == CallLight::OtterTalking);
   }
   {
     CHECK(!callExpired(599999, 0, 10));

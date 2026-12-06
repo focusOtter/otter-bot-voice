@@ -30,8 +30,9 @@ flowchart LR
 | Board | FORIOT ESP32-S3 N16R8 DevKitC (headers soldered) | Snap the antenna on |
 | Amp | SATUY MAX98357A I2S 3 W class-D breakout | Solder the header strip |
 | Mic | INMP441 I2S MEMS mic module | Solder the header strip |
+| Call button | 6 mm tactile switch | Straddles the breadboard gap |
 | Speaker | Gikfun 40 mm 4 Ω 3 W (EK1794) | Goes in the amp's screw terminal |
-| Misc | Half-size breadboard, ~12 jumpers, USB-C cable | USB power only |
+| Misc | Two half-size breadboards, ~16 jumpers, USB-C cable | USB power only |
 
 ## Pin map
 
@@ -46,16 +47,16 @@ flowchart LR
 | GPIO15 | | SCK |
 | GPIO16 | | WS |
 | GPIO17 | | SD |
-| BOOT button (GPIO0) | call / hang up | |
+| GPIO4 | tactile call button to GND (BOOT/GPIO0 also works) | |
 
 Leave the amp's GAIN and SD pins unconnected (9 dB gain, amp on). Never wire the mic to 5V.
 
-![Wiring](docs/wiring.png)
+![Breadboard wiring](docs/breadboard.png)
 
 ## Getting started
 
-- **Today:** Follow the [breadboard bench guide](docs/bench-test.md) for soldering, wiring, and the
-  speaker tone, mic level, and loopback checks. Its conversation instructions still use ElevenLabs.
+- **Today:** Follow the [breadboard bench guide](docs/bench-test.md) for soldering, wiring,
+  flashing, the speaker, mic and loopback checks, and a one-button Realtime call.
 - **Token server:** Deploy it with the OpenAI key and a device token stored server-side.
 - **Realtime firmware:** Same IDE setup and board options as the bench guide, then:
   1. Copy `firmware/otter_realtime/secrets.example.h` to `secrets.h` and fill in the Wi-Fi name and
@@ -66,13 +67,13 @@ Leave the amp's GAIN and SD pins unconnected (9 dB gain, amp on). Never wire the
        -b "esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB" firmware/otter_realtime
      ```
   3. Run `t`, `m` and `l` in the Serial Monitor (115200 baud) to check the speaker and mic.
-  4. Press BOOT to call. The LED turns amber while connecting, then green, and the otter says hello.
+  4. Press the call button (GPIO4) or BOOT to call. The LED turns amber while connecting, then green, and the otter says hello.
      Talk normally; the server hears when you stop. The LED is blue while the otter talks, and the
-     mic is muted then so it can't hear itself. Press BOOT again to hang up. Calls end on their own
+     mic is muted then so it can't hear itself. Press the button again to hang up. Calls end on their own
      after 10 minutes.
 
-  For a button on the perfboard, wire a momentary switch from GPIO0 to GND; it acts like BOOT.
-  Don't hold it while plugging in or resetting, or the board enters download mode.
+  On the perfboard, keep the momentary switch from GPIO4 to GND. GPIO4 isn't a strapping pin,
+  so holding it at power-up is safe (holding BOOT puts the board in download mode).
   Host tests for the call logic: `g++ -std=c++17 -I firmware/otter_realtime firmware/test/test_call_logic.cpp -o /tmp/t && /tmp/t`.
 
 The [project plan](docs/PLAN.md) defines the proposed interfaces and milestones.

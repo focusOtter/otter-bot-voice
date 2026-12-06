@@ -47,17 +47,17 @@ within the call.
 
 ### Board ↔ I2S hardware
 
-Use the [existing breadboard pin map](../README.md#pin-map) as a reference, not as a confirmed map
-for the new build. Fill in the final GPIOs after validating the board silkscreen and wiring.
+The [breadboard pin map](../README.md#pin-map) is the working map for the Realtime build. Confirm it
+on the bench before soldering the perfboard, which keeps the same GPIOs.
 
 | Device | Signals | Realtime GPIO assignment |
 | --- | --- | --- |
-| INMP441 | SCK, WS, SD | TBD; reference GPIO15, GPIO16, GPIO17 |
-| MAX98357A | BCLK, LRC, DIN | TBD; reference GPIO5, GPIO6, GPIO7 |
-| Call button | BOOT | TBD; reference GPIO0 |
+| INMP441 | SCK, WS, SD; L/R to GND | GPIO15, GPIO16, GPIO17 (breadboard; not bench-tested) |
+| MAX98357A | BCLK, LRC, DIN; GAIN and SD open | GPIO5, GPIO6, GPIO7 (breadboard; not bench-tested) |
+| Call button | Tactile switch to GND; BOOT also works | GPIO4; BOOT is GPIO0 |
 
 Use a shared ground. Power the mic from 3.3 V and the amp from 5 V as in the
-[bench guide](bench-test.md#2-wire-the-breadboard-about-15-min-usb-unplugged). Connect the speaker
+[bench guide](bench-test.md#2-wire-the-breadboard-about-20-min-usb-unplugged). Connect the speaker
 to the amp output terminals.
 
 ## Milestones and tasks
@@ -78,6 +78,6 @@ to the amp output terminals.
 ## Assets
 
 - Project Google Drive folder: **TBD**. Add the shared folder URL when available.
-- [Breadboard bench guide](bench-test.md) and [wiring image](wiring.png).
+- [Breadboard bench guide](bench-test.md) and [breadboard wiring image](breadboard.png).
 - [Original ElevenLabs architecture source](architecture.excalidraw).
 - [GitHub social preview artwork](social-preview.png).

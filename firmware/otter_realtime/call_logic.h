@@ -29,10 +29,12 @@ class ButtonDebouncer {
 };
 
 enum class CallState { Idle, Connecting, Live };
-enum class CallAction { None, Start, Hangup };
+enum class CallAction { None, Start, Hangup, Cancel };
 
-// One button: a press while idle places the call, any press after that ends it.
-inline CallAction onButtonPress(CallState s) {
+// One button: a press while idle places the call, any press after that ends it. While the board
+// is still dialing (Wi-Fi, token, handshake) the press cancels the call once that step returns.
+inline CallAction onButtonPress(CallState s, bool dialing = false) {
+  if (dialing) return CallAction::Cancel;
   return s == CallState::Idle ? CallAction::Start : CallAction::Hangup;
 }
 
@@ -41,6 +43,17 @@ inline CallAction onButtonPress(CallState s) {
 inline bool micOpen(size_t playbackQueuedBytes, uint32_t nowMs, uint32_t lastSpeakerAudioMs,
                     uint32_t tailMs = 300) {
   return playbackQueuedBytes == 0 && nowMs - lastSpeakerAudioMs >= tailMs;
+}
+
+// Status LED during a call: amber while connecting or while the otter works out its reply, blue
+// while it talks (mic muted), green when it's your turn.
+enum class CallLight { Off, Wait, Listening, OtterTalking };
+
+inline CallLight callLight(CallState s, bool micIsOpen, bool otterThinking) {
+  if (s == CallState::Idle) return CallLight::Off;
+  if (s == CallState::Connecting) return CallLight::Wait;
+  if (!micIsOpen) return CallLight::OtterTalking;
+  return otterThinking ? CallLight::Wait : CallLight::Listening;
 }
 
 inline bool callExpired(uint32_t nowMs, uint32_t callStartMs, uint32_t maxMinutes) {
