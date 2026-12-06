@@ -4,8 +4,8 @@
 
 Talk to OpenAI Realtime models through an ESP32-S3 with an I2S microphone and speaker.
 
-**Status:** The hardware has arrived. The OpenAI Realtime firmware and token server are planned
-but not implemented. The existing ElevenLabs prototype remains available as a bench-test reference.
+**Status:** The hardware has arrived and the [token server](server/README.md) is built. The OpenAI
+Realtime firmware is in progress. The existing ElevenLabs prototype remains available as a bench-test reference.
 
 ## Architecture
 
@@ -57,8 +57,8 @@ Leave the amp's GAIN and SD pins unconnected (9 dB gain, amp on). Never wire the
   speaker tone, mic level, and loopback checks. Its conversation instructions still use ElevenLabs.
 - **When the Realtime firmware is ready:** Configure 2.4 GHz Wi-Fi and the token server URL, then
   flash the new firmware. Build, flash, and provisioning commands will be added here.
-- **When the token server is ready:** Follow its deployment instructions to store the OpenAI key
-  server-side and authorize the board. No server command or device credential is available yet.
+- **Token server:** Follow [server/README.md](server/README.md) to store the OpenAI key
+  server-side and create a device token for the board.
 
 The [project plan](docs/PLAN.md) defines the proposed interfaces and milestones.
 Follow [GitHub Issues](https://github.com/focusOtter/otter-bot-voice/issues) for individual tasks.
@@ -69,6 +69,7 @@ See the [OpenAI Realtime guide](https://developers.openai.com/api/docs/guides/re
 ```
 firmware/otter_voice/   Existing Arduino and ElevenLabs prototype
 agent/                  Existing ElevenLabs agent configuration
+server/                 Realtime token server (Node.js, no dependencies)
 docs/                   Realtime plan, social preview, and original bench-test assets
 tools/                  Existing agent smoke test and diagram generators
 ```

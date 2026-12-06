@@ -22,13 +22,14 @@ than a prerequisite for the first demo.
 
 ### Board ↔ token server
 
-| Item | Proposed contract |
+| Item | Contract (implemented in [`server/`](../server/README.md)) |
 | --- | --- |
-| Request | `POST /v1/realtime/token` over HTTPS. Authenticate with a provisioned device credential in the `Authorization` header. No audio or caller-supplied model settings. |
-| Upstream | Server calls OpenAI `POST /v1/realtime/client_secrets` with the server-side key and approved session defaults. |
-| Success | `200 OK`, `Cache-Control: no-store`, JSON with `client_secret` (opaque string) and `expires_at` (Unix time in seconds). |
-| Errors | `401` for missing or invalid device credentials; `429` for rate limiting; `502` if upstream minting fails. Never return upstream secrets or raw provider error bodies. |
-| Token lifecycle | Mint just before connecting. Keep the client secret in memory only. Request a fresh one if expired or needed for a new connection. Never log either credential. |
+| Request | `POST /v1/realtime/token` over HTTPS with `Authorization: Bearer <device token>`. Each board has its own token; the server stores only SHA-256 hashes. Body and query are ignored: no audio or caller-supplied model settings. |
+| Upstream | Server calls OpenAI `POST /v1/realtime/client_secrets` with the server-side key and fixed session defaults: model `gpt-realtime-2.1`, voice `marin`, PCM16 24 kHz in and out, server VAD turn detection, 60 s secret lifetime. |
+| Success | `200 OK`, `Cache-Control: no-store`, JSON `{"client_secret": "ek_...", "expires_at": <Unix seconds>, "model": "<model>"}`. |
+| Errors | `401` for missing or invalid device credentials; `429` with `Retry-After` for rate limiting (per device, and per IP after repeated auth failures); `502` if upstream minting fails. Never return upstream secrets or raw provider error bodies. |
+| Board connect | `wss://api.openai.com/v1/realtime?model=<model>` with `Authorization: Bearer <client_secret>`. The secret only has to be valid when the socket opens. |
+| Token lifecycle | Mint just before connecting. Keep the client secret in memory only. Request a fresh one for each new connection. Never log either credential. |
 
 ### Board ↔ OpenAI Realtime
 
