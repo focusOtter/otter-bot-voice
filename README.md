@@ -16,7 +16,7 @@ board never holds the OpenAI API key.
 
 ```mermaid
 flowchart LR
-    Mic["ICS-43434 microphone"] -->|I2S| Board["ESP32-S3"]
+    Mic["INMP441 microphone"] -->|I2S| Board["ESP32-S3"]
     Board -->|I2S| Speaker["MAX98357A amp and speaker"]
     Board <-->|HTTPS token request and response| Token["Token server"]
     Token <-->|HTTPS client secret creation| OpenAI["OpenAI Realtime"]
@@ -29,14 +29,14 @@ flowchart LR
 | --- | --- | --- |
 | Board | FORIOT ESP32-S3 N16R8 DevKitC (headers soldered) | Snap the antenna on |
 | Amp | SATUY MAX98357A I2S 3 W class-D breakout | Solder the header strip |
-| Mic | ICS-43434 I2S MEMS mic module (INMP441 wires the same) | Solder the header strip |
+| Mic | INMP441 I2S MEMS mic module | Solder the header strip |
 | Call button | 6 mm tactile switch | Straddles the breadboard gap |
 | Speaker | Gikfun 40 mm 4 Ω 3 W (EK1794) | Goes in the amp's screw terminal |
 | Misc | Two half-size breadboards, ~16 jumpers, USB-C cable | USB power only |
 
 ## Pin map
 
-| ESP32-S3 (left header J1) | MAX98357A | ICS-43434 / INMP441 |
+| ESP32-S3 (left header J1) | MAX98357A | INMP441 |
 | --- | --- | --- |
 | 5V | VIN | |
 | 3V3 | | VDD |

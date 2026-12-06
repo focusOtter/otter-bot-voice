@@ -6,7 +6,7 @@ every step here on the bench; none of it has been run on real hardware yet.
 ## 0. What you need
 
 - Everything in the [parts table](../README.md#parts): ESP32-S3 N16R8 DevKitC, MAX98357A amp,
-  ICS-43434 mic (an INMP441 wires the same way), 40 mm 4 Ω speaker, one 6 mm tactile switch,
+  INMP441 mic, 40 mm 4 Ω speaker, one 6 mm tactile switch,
   a half-size breadboard and about 16 jumpers.
 - The Pinecil, solder, flush cutters and the header strips from the amp and mic bags.
 - A Mac with [Arduino IDE 2](https://www.arduino.cc/en/software) or `arduino-cli`, and a USB-C data cable.
@@ -20,7 +20,7 @@ Follow the [First Soldering Session Guide](https://docs.google.com/document/d/1t
 
 1. Push a header strip, long pins down, into the breadboard, and drop the board on top so the pins
    poke up through its holes. The breadboard holds everything straight while you solder.
-2. Solder the mic's 6 pins with the mic hole facing up, away from the breadboard.
+2. Solder the INMP441's 6 pins with the mic hole facing up, away from the breadboard.
 3. Solder the MAX98357A's 7-pin row (LRC, BCLK, DIN, GAIN, SD, GND, VIN). If the speaker screw
    terminal came loose in the bag, solder it on too, with its openings facing outward.
 4. Check every joint is a shiny little cone and no two neighbouring pins are bridged.
@@ -49,8 +49,8 @@ silkscreen, not header positions: clone boards and mic breakouts reorder pins.
    | GND | right - rail |
    | VIN | right + rail (**5V**) |
 
-4. **Mic** (header in column e, rows 22 to 27, hole facing up; the board hangs over f to j). Names
-   vary: SCK is also BCLK, WS is LRCL, SD is DOUT, L/R is SEL, VDD is 3V.
+4. **Mic** (header in column e, rows 22 to 27, hole facing up; the board hangs over f to j). Go by the
+   labels on the mic board: pin order varies between INMP441 makers.
 
    | Mic pin | Goes to |
    | --- | --- |
@@ -114,7 +114,7 @@ Type a letter in the Serial Monitor's input box and press Enter.
 Needs the token server deployed and its URL and device token in `secrets.h`.
 
 1. Press the call button (or BOOT, or type `c`). The LED turns **amber** while the board joins
-   Wi-Fi, fetches a call token and connects.
+   Wi-Fi, fetches a call token and connects. Pressing again now cancels the call.
 2. The LED turns **green** and the otter says hello. Talk normally; there is no wake word and no
    button to hold. The server hears when you stop.
 3. After you stop, the LED goes **amber** while the otter thinks, then **blue** while it talks. The

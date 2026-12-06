@@ -3,7 +3,7 @@
 ## Goals
 
 - Hold a spoken conversation with an OpenAI Realtime model from an ESP32-S3.
-- Capture voice with the ICS-43434 I2S mic (INMP441 compatible) and play responses through the MAX98357A I2S amp and speaker.
+- Capture voice with the INMP441 I2S mic and play responses through the MAX98357A I2S amp and speaker.
 - Keep the long-lived OpenAI API key on a small token server. The board receives only short-lived
   OpenAI credentials.
 - Preserve the original ElevenLabs breadboard prototype as a working reference. The hardware has
@@ -52,7 +52,7 @@ on the bench before soldering the perfboard, which keeps the same GPIOs.
 
 | Device | Signals | Realtime GPIO assignment |
 | --- | --- | --- |
-| ICS-43434 / INMP441 | SCK, WS, SD; L/R to GND | GPIO15, GPIO16, GPIO17 (breadboard; not bench-tested) |
+| INMP441 | SCK, WS, SD; L/R to GND | GPIO15, GPIO16, GPIO17 (breadboard; not bench-tested) |
 | MAX98357A | BCLK, LRC, DIN; GAIN and SD open | GPIO5, GPIO6, GPIO7 (breadboard; not bench-tested) |
 | Call button | Tactile switch to GND; BOOT also works | GPIO4; BOOT is GPIO0 |
 

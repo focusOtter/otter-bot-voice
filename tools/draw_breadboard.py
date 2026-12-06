@@ -108,7 +108,7 @@ mx, my = hole("e", 22)
 out.append(f'<rect x="{mx - 10}" y="{my - 14}" width="{COL_X["i"] - mx + 18}" height="{6 * P + 4}" '
            'rx="6" fill="#1d5f8a" opacity="0.92"/>')
 out.append(f'<circle cx="{COL_X["h"]}" cy="{my + 60}" r="5" fill="#ddd" stroke="#333"/>')
-out.append(f'<text x="{COL_X["f"]}" y="{my + 20}" font-size="13" fill="#fff" font-weight="bold">ICS-43434</text>')
+out.append(f'<text x="{COL_X["f"]}" y="{my + 20}" font-size="13" fill="#fff" font-weight="bold">INMP441</text>')
 out.append(f'<text x="{COL_X["f"]}" y="{my + 100}" font-size="10" fill="#dde">mic hole up</text>')
 for name, r in MIC:
     hx, hy = hole("e", r)
