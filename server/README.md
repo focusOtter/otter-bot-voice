@@ -55,14 +55,15 @@ OPENAI_API_KEY=sk-... DEVICE_TOKEN_HASHES=otter-s3-01:<hash> npm start
 curl -X POST -H "Authorization: Bearer <board token>" localhost:8080/v1/realtime/token
 ```
 
-`npm run smoke` with `TOKEN_SERVER_URL` and `DEVICE_TOKEN` set mints a secret from a running
+`npm run smoke` (Node 22+) with `TOKEN_SERVER_URL` and `DEVICE_TOKEN` set mints a secret from a running
 server and opens a Realtime WebSocket with it the way the board does, printing the session's model,
 audio formats, voice and turn detection.
 
 ## Deploy (Railway)
 
-1. Create a service from this repo with root directory `server`. `railway.json` sets the start
-   command and the `/healthz` health check.
+1. Create a service from this repo with root directory `server` and config file path
+   `/server/railway.json` (Railway does not look for a config file inside the root directory on
+   its own). The config sets the start command and the `/healthz` health check.
 2. Set `OPENAI_API_KEY`, `DEVICE_TOKEN_HASHES` and `TRUST_PROXY=1` as service variables.
 3. Generate a public domain. Its HTTPS URL is the token server URL for the board's `secrets.h`.
 
