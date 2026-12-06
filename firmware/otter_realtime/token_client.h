@@ -22,7 +22,6 @@ inline bool fetchRealtimeToken(const char *url, const char *deviceToken, const c
   }
   NetworkClientSecure tls;
   tls.setCACert(rootCa);
-  tls.setTimeout(10);
   if (!tls.connect(u.host, u.port)) {
     Serial.printf("Couldn't reach the token server at %s (TLS or DNS failed)\n", u.host);
     return false;
@@ -30,6 +29,8 @@ inline bool fetchRealtimeToken(const char *url, const char *deviceToken, const c
   tls.printf("POST %s HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\n"
              "Content-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
              u.path, u.host, deviceToken);
+  uint32_t deadline = millis() + 10000;
+  while (!tls.available() && tls.connected() && millis() < deadline) delay(5);
 
   String status = tls.readStringUntil('\n');
   int code = status.length() > 12 ? status.substring(9, 12).toInt() : 0;
@@ -41,7 +42,7 @@ inline bool fetchRealtimeToken(const char *url, const char *deviceToken, const c
     if (line.startsWith("transfer-encoding:") && line.indexOf("chunked") >= 0) chunked = true;
   }
   String body;
-  uint32_t deadline = millis() + 10000;
+  deadline = millis() + 10000;
   while ((tls.connected() || tls.available()) && millis() < deadline) {
     if (tls.available()) body += (char)tls.read();
     else delay(2);
