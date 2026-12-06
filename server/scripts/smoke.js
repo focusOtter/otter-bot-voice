@@ -1,6 +1,10 @@
 // Live check: mint a token from a running server, then open a Realtime WebSocket with it
 // the way the board does (openai-insecure-api-key subprotocol) and wait for session.created.
 // Usage: TOKEN_SERVER_URL=https://... DEVICE_TOKEN=... npm run smoke
+if (typeof WebSocket !== 'function') {
+  console.error('npm run smoke needs Node 22+ (global WebSocket)');
+  process.exit(1);
+}
 const base = process.env.TOKEN_SERVER_URL || 'http://localhost:8080';
 const deviceToken = process.env.DEVICE_TOKEN;
 if (!deviceToken) {
@@ -41,8 +45,15 @@ async function connect({ withModel, auth }) {
   });
 }
 
+let boardPathOk = false;
 for (const auth of ['header', 'subprotocol']) {
   for (const withModel of [true, false]) {
-    console.log(`wss ${auth}${withModel ? ' + ?model' : ''}: ${await connect({ withModel, auth })}`);
+    const result = await connect({ withModel, auth });
+    if (auth === 'header' && withModel) boardPathOk = result.startsWith('session.created');
+    console.log(`wss ${auth}${withModel ? ' + ?model' : ''}: ${result}`);
   }
+}
+if (!boardPathOk) {
+  console.error('FAIL: the board path (Authorization header + ?model) did not create a session');
+  process.exit(1);
 }
